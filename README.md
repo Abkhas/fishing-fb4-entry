@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-fishing-game-20261213-1200/Abkhas/fishing-fb4-entry/rank.svg)](https://make.fun/leaderboard/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 [![reward](https://make.fun/badge/best-fishing-game-20261213-1200/Abkhas/fishing-fb4-entry/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 
-STILLWATER is a seven-day fishing season: plan six casts a day on a 6x3 tide table, fight each fish on a tension line (it leaps clear of the water now and then, scale and all), then sell the haul at the market fork (a flat wholesale contract or a priced auction with a ghost to beat). Eight species, three spots, four rods, three lines, four baits, and a bracket title at the end. Plain ES modules on a canvas, no build step, no network requests.
+STILLWATER is a seven-day fishing season: plan six casts a day on a 6x3 tide table, fight each fish on a tension line (it leaps clear of the water now and then, scale and all), then sell the haul at the market fork (a flat wholesale contract or a priced auction with a ghost to beat). 72 species across 8 spots with a spot x time matrix, 40 pieces of gear (14 rods, 12 lines, 14 baits), 36 market orders, seven fight behaviours with a live coach, and a bracket title at the end. Plain ES modules on a canvas, no build step, no network requests.
 
 ## Run it
 

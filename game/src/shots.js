@@ -6,26 +6,32 @@ import { SPECIES } from './fish.js';
 
 export const SCRIPT = {
   cover: {
-    day: 5,
-    cash: 742.5,
-    hooks: 21,
-    scale: 47.6,
-    spot: 'jetty',
+    // The cover: a giant pike clear of the water in the vent's dusk, spray in the air, and the
+    // reel coaching under it.
+    day: 7,
+    cash: 1198.4,
+    hooks: 31,
+    scale: 88.2,
+    spot: 'vent',
     screen: 'fishing',
     fight: true,
+    dusk: true,
+    cast: { speciesId: 'pike-moss', weight: 16.4, leap: 0.11, power: 78 },
+    fightData: { elapsed: 2.1, tension: 72, progress: 46, phase: 1.8, streak: 6, bestStreak: 6, run: 'sulker', runTimer: 0.6, runCount: 2 },
   },
   leap: {
     // The same fight, a bigger fish, pinned at the top of its leap: the scale reads while it is
     // clear of the water.
-    day: 5,
-    cash: 742.5,
-    hooks: 23,
-    scale: 58.9,
-    spot: 'jetty',
+    day: 7,
+    cash: 1198.4,
+    hooks: 33,
+    scale: 112.6,
+    spot: 'vent',
     screen: 'fishing',
     fight: true,
-    cast: { speciesId: 'sturgeon', weight: 12.1, leap: 0.11, power: 64 },
-    fightData: { elapsed: 1.47, tension: 61, progress: 58, phase: 3.4, streak: 9, bestStreak: 9 },
+    dusk: true,
+    cast: { speciesId: 'sturgeon-moon', weight: 24.8, leap: 0.11, power: 84 },
+    fightData: { elapsed: 1.47, tension: 61, progress: 58, phase: 3.4, streak: 9, bestStreak: 9, run: 'bulldog', runTimer: 0.4, runCount: 3 },
   },
   planner: {
     day: 4,
@@ -34,6 +40,16 @@ export const SCRIPT = {
     scale: 33.2,
     screen: 'planner',
     spot: 'hole',
+  },
+  matrix: {
+    // The planner's spot x time panel, with the day's best spot already highlighted.
+    day: 4,
+    cash: 512.25,
+    hooks: 15,
+    scale: 33.2,
+    screen: 'planner',
+    spot: 'hole',
+    watch: 3,
   },
   fork: {
     // Day 6 before the sale: the cash, hooks and kilos are the proof ledger after day 5, and the
@@ -46,12 +62,12 @@ export const SCRIPT = {
     market: { chosen: 'auction', hammer: { perKg: 13.06, amount: 287.4 }, newBest: true },
     ghost: { amount: 241.8, day: 2 },
     haul: [
-      { speciesId: 'bream', weight: 3.8 },
-      { speciesId: 'minnow', weight: 0.3 },
-      { speciesId: 'pike', weight: 3.4 },
-      { speciesId: 'carp', weight: 5.8 },
-      { speciesId: 'sturgeon', weight: 12.1 },
-      { speciesId: 'flounder', weight: 3.0 },
+      { speciesId: 'bream-silver', weight: 3.8 },
+      { speciesId: 'minnow-copper', weight: 0.3 },
+      { speciesId: 'pike-moss', weight: 3.4 },
+      { speciesId: 'carp-ember', weight: 5.8 },
+      { speciesId: 'sturgeon-moon', weight: 12.1 },
+      { speciesId: 'flounder-glass', weight: 3.0 },
     ],
   },
   proof: {
@@ -65,19 +81,19 @@ export const SCRIPT = {
     // 38 fish, 159.4 kg: each day's weights sum exactly to that day's ledger catch, and the
     // wholesale orders pay the flat 40 kg contract while each auction is 22 kg times its hammer.
     seasonLog: [
-      { speciesId: 'bream', weight: 3.7 }, { speciesId: 'minnow', weight: 1.6 }, { speciesId: 'perch', weight: 2.4 },
-      { speciesId: 'pike', weight: 4.6 }, { speciesId: 'carp', weight: 4.0 }, { speciesId: 'bream', weight: 1.5 },
-      { speciesId: 'eel', weight: 1.6 }, { speciesId: 'flounder', weight: 2.9 }, { speciesId: 'sturgeon', weight: 8.6 },
-      { speciesId: 'perch', weight: 0.3 }, { speciesId: 'pike', weight: 3.6 }, { speciesId: 'carp', weight: 3.7 },
-      { speciesId: 'bream', weight: 1.2 }, { speciesId: 'sturgeon', weight: 12.6 }, { speciesId: 'minnow', weight: 1.2 },
-      { speciesId: 'eel', weight: 2.8 }, { speciesId: 'bream', weight: 3.3 }, { speciesId: 'flounder', weight: 5.4 },
-      { speciesId: 'pike', weight: 4.8 }, { speciesId: 'sturgeon', weight: 10.3 }, { speciesId: 'perch', weight: 2.4 },
-      { speciesId: 'carp', weight: 5.9 }, { speciesId: 'bream', weight: 3.4 }, { speciesId: 'pike', weight: 5.8 },
-      { speciesId: 'eel', weight: 2.8 }, { speciesId: 'flounder', weight: 3.8 }, { speciesId: 'bream', weight: 3.8 },
-      { speciesId: 'minnow', weight: 0.3 }, { speciesId: 'pike', weight: 3.4 }, { speciesId: 'carp', weight: 5.8 },
-      { speciesId: 'sturgeon', weight: 12.1 }, { speciesId: 'flounder', weight: 3.0 }, { speciesId: 'perch', weight: 2.8 },
-      { speciesId: 'eel', weight: 3.3 }, { speciesId: 'bream', weight: 3.8 }, { speciesId: 'flounder', weight: 6.0 },
-      { speciesId: 'pike', weight: 5.4 }, { speciesId: 'carp', weight: 5.5 },
+      { speciesId: 'bream-silver', weight: 3.7 }, { speciesId: 'minnow-copper', weight: 1.6 }, { speciesId: 'perch-copper', weight: 2.4 },
+      { speciesId: 'pike-moss', weight: 4.6 }, { speciesId: 'carp-ember', weight: 4.0 }, { speciesId: 'bream-silver', weight: 1.5 },
+      { speciesId: 'eel-silver', weight: 1.6 }, { speciesId: 'flounder-glass', weight: 2.9 }, { speciesId: 'sturgeon-moon', weight: 8.6 },
+      { speciesId: 'perch-copper', weight: 0.3 }, { speciesId: 'pike-moss', weight: 3.6 }, { speciesId: 'carp-ember', weight: 3.7 },
+      { speciesId: 'bream-silver', weight: 1.2 }, { speciesId: 'sturgeon-moon', weight: 12.6 }, { speciesId: 'minnow-copper', weight: 1.2 },
+      { speciesId: 'eel-silver', weight: 2.8 }, { speciesId: 'bream-silver', weight: 3.3 }, { speciesId: 'flounder-glass', weight: 5.4 },
+      { speciesId: 'pike-moss', weight: 4.8 }, { speciesId: 'sturgeon-moon', weight: 10.3 }, { speciesId: 'perch-copper', weight: 2.4 },
+      { speciesId: 'carp-ember', weight: 5.9 }, { speciesId: 'bream-silver', weight: 3.4 }, { speciesId: 'pike-moss', weight: 5.8 },
+      { speciesId: 'eel-silver', weight: 2.8 }, { speciesId: 'flounder-glass', weight: 3.8 }, { speciesId: 'bream-silver', weight: 3.8 },
+      { speciesId: 'minnow-copper', weight: 0.3 }, { speciesId: 'pike-moss', weight: 3.4 }, { speciesId: 'carp-ember', weight: 5.8 },
+      { speciesId: 'sturgeon-moon', weight: 12.1 }, { speciesId: 'flounder-glass', weight: 3.0 }, { speciesId: 'perch-copper', weight: 2.8 },
+      { speciesId: 'eel-silver', weight: 3.3 }, { speciesId: 'bream-silver', weight: 3.8 }, { speciesId: 'flounder-glass', weight: 6.0 },
+      { speciesId: 'pike-moss', weight: 5.4 }, { speciesId: 'carp-ember', weight: 5.5 },
     ],
     payouts: [
       { day: 1, fish: 4, kg: 12.3, choice: 'wholesale', amount: 160, note: '40 kg contract' },
@@ -97,6 +113,7 @@ export function applyShot(game, name) {
   const shot = SCRIPT[name];
   if (!shot) return false;
   game.day = shot.day;
+  game.watch = shot.watch ?? Math.min(3, Math.floor((shot.day - 1) / 2));
   game.cash = shot.cash;
   game.startCash = 60;
   game.hooks = shot.hooks;
@@ -112,7 +129,7 @@ export function applyShot(game, name) {
   game.gear = {
     rod: RODS[shot.day >= 5 ? 2 : 1].id,
     line: LINES[shot.day >= 4 ? 1 : 0].id,
-    baits: { worm: 4, shrimp: 3, minnow: 2, glow: 2 },
+    baits: { worm: 4, shrimp: 3, minnow: 2, glow: 2, fly: 3 },
   };
   game.bait = 'shrimp';
 
@@ -120,19 +137,19 @@ export function applyShot(game, name) {
     game.castIndex = 2;
     game.plan = [1, 0, 2, 1, 0, 2];
     game.log = [
-      { speciesId: 'bream', weight: 3.4 },
-      { speciesId: 'pike', weight: 4.8 },
+      { speciesId: 'bream-silver', weight: 3.4 },
+      { speciesId: 'pike-moss', weight: 4.8 },
     ];
     if (shot.fight) {
       game.cast = {
-        spotId: 'jetty',
+        spotId: shot.spot ?? 'jetty',
         power: 58,
         depth: 1,
         x: 806,
         state: 'fight',
         timer: 3.2,
         stars: 5,
-        speciesId: 'pike',
+        speciesId: 'pike-moss',
         weight: 4.8,
         rodId: game.gear.rod,
         lineId: game.gear.line,
@@ -140,9 +157,11 @@ export function applyShot(game, name) {
         biteWindow: 1.15,
         flash: 0,
         ...(shot.cast ?? {}),
+        leap: shot.cast?.leap,
         fight: {
           progress: 63, tension: 54, elapsed: 7.2, phase: 2.6, holding: true, inBand: true,
           streak: 7, bestStreak: 7, bonus: 0.35, gradeTimer: 0.3, grade: 'perfect',
+          run: null, runTimer: 0, runCount: 0,
           ...(shot.fightData ?? {}),
         },
       };
@@ -157,12 +176,12 @@ export function applyShot(game, name) {
 
   if (shot.screen === 'proof') {
     game.log = [
-      { speciesId: 'sturgeon', weight: 12.4 },
-      { speciesId: 'pike', weight: 4.2 },
-      { speciesId: 'bream', weight: 3.1 },
-      { speciesId: 'flounder', weight: 5.6 },
-      { speciesId: 'carp', weight: 6.3 },
-      { speciesId: 'eel', weight: 2.2 },
+      { speciesId: 'sturgeon-moon', weight: 12.4 },
+      { speciesId: 'pike-moss', weight: 4.2 },
+      { speciesId: 'bream-silver', weight: 3.1 },
+      { speciesId: 'flounder-glass', weight: 5.6 },
+      { speciesId: 'carp-ember', weight: 6.3 },
+      { speciesId: 'eel-silver', weight: 2.2 },
     ];
     game.seasonLog = shot.seasonLog;
     game.payouts = shot.payouts;

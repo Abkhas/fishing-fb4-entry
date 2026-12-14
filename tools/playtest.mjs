@@ -85,11 +85,11 @@ async function playCast(index) {
 // Tops the bag up in the shed: free worm packs, then a shrimp pack if affordable.
 async function restock() {
   for (let pack = 0; pack < 3; pack += 1) {
-    await clickField(1068, 230);
+    await clickField(1068, 155);
     await page.wait(120);
   }
   if (await page.evaluate('__stillwater.cash >= 14')) {
-    await clickField(1068, 349);
+    await clickField(1068, 188);
     await page.wait(120);
   }
 }
@@ -101,7 +101,7 @@ async function playDay(day) {
     await clickField(100 + cast * 108 + 52, 176 + bands[cast] * 84 + 39);
   }
   check(`day ${day} plans six cells`, await page.evaluate('__stillwater.plan.every((band) => band >= 0)'));
-  await clickField(1024, 562);
+  await clickField(1024, 669);
   await page.wait(200);
   check(`day ${day} planner starts fishing`, (await state()).screen === 'fishing');
   const outcomes = [];

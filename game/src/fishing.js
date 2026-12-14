@@ -2,8 +2,8 @@
 // so the harness can reel a whole fight without a browser. main.js owns the clock; this module
 // owns the rules.
 
-import { BAITS, LINES, RODS, SPOTS } from './config.js';
-import { SPECIES, speciesById, rollWeight } from './fish.js';
+import { BAITS, LINES, RODS, SPOTS, baitPull } from './config.js';
+import { BEHAVIOURS, SPECIES, speciesById, rollWeight } from './fish.js';
 import { spotSpeciesWeight } from './tides.js';
 
 export const CAST_STATES = ['cast', 'wait', 'bite', 'fight', 'landed', 'missed', 'snapped', 'escaped'];
@@ -22,6 +22,10 @@ export const STRIKE_STEP = 0.75;
 export const STRIKE_MAX = 10;
 export const STRIKE_BONUS = 0.05;
 
+/** A run lasts this long, then the water goes quiet before the next one. */
+export const RUN_LENGTH = 2.4;
+export const RUN_REST = 1.6;
+
 /** The reel's bonus from a strike count: 5% a strike, capped at 10 strikes (+50%). */
 export function strikeBonus(streak) {
   return STRIKE_BONUS * Math.min(STRIKE_MAX, Math.max(0, streak));
@@ -39,7 +43,7 @@ export function castDistance(power) {
 }
 
 /**
- * The species on the line, weighted by the spot's slate, the bait's targets, the cell's best
+ * The species on the line, weighted by the spot's slate, the bait's pull, the cell's best
  * species and the cast's depth. Returns a species id.
  */
 export function chooseSpecies(random, spotId, baitId, cell, power, unlockedSpecies) {
@@ -51,7 +55,7 @@ export function chooseSpecies(random, spotId, baitId, cell, power, unlockedSpeci
     const spotWeight = spotSpeciesWeight(spotId, species.id);
     if (spotWeight <= 0) continue;
     let weight = spotWeight;
-    weight *= bait.targets[species.id] ?? 0.45;
+    weight *= baitPull(bait, species.id);
     if (cell && cell.hint === species.id) weight *= 3;
     if (depth === species.depth) weight *= 2.4;
     else if (Math.abs(depth - species.depth) === 1) weight *= 0.7;
@@ -65,7 +69,7 @@ export function chooseSpecies(random, spotId, baitId, cell, power, unlockedSpeci
     roll -= weight;
     if (roll <= 0) return id;
   }
-  return pool.length ? pool[pool.length - 1][0] : 'minnow';
+  return pool.length ? pool[pool.length - 1][0] : 'minnow-copper';
 }
 
 /** A new cast, already in flight toward the water. */
@@ -88,7 +92,7 @@ export function beginCast({ spotId, power, baitId, cell, rodId, lineId, random, 
     lineId,
     fight: {
       progress: 0, tension: 0, elapsed: 0, phase: random() * 6, holding: false, inBand: false,
-      streak: 0, bestStreak: 0, bonus: 0, gradeTimer: 0, grade: null,
+      streak: 0, bestStreak: 0, bonus: 0, gradeTimer: 0, grade: null, run: null, runTimer: 0, runCount: 0,
     },
     waitTime: (2.4 + random() * 2.6) / (0.55 + stars * 0.2),
     biteWindow: 1.15,
@@ -108,10 +112,22 @@ export function spotOf(id) {
   return SPOTS.find((spot) => spot.id === id) ?? SPOTS[0];
 }
 
-/** The fish's pull right now, in tension per second before scaling. */
+/**
+ * The fish's pull right now, in tension per second before scaling. Each behaviour shapes the
+ * wave its own way: a runner bursts, a thrasher shakes, a diver bores down, a jumper surges up,
+ * a bulldog holds steady, a sulker dies then bolts, a weaver swings side to side.
+ */
 export function fishPull(fight, species) {
+  const behaviour = BEHAVIOURS[species.behaviour] ?? BEHAVIOURS.runner;
+  const [amp, rate] = behaviour.pull;
   const t = fight.phase;
-  const wave = 12 + 11 * Math.sin(t * 2.1) + 6 * Math.sin(t * 5.7 + 1.3) + 3 * Math.sin(t * 11.3 + 0.4);
+  let wave = 6 + amp * 5 * Math.sin(t * 2.1 * rate) + 2.6 * Math.sin(t * 5.7 + 1.3) + 1.5 * Math.sin(t * 11.3 + 0.4);
+  if (behaviour.id === 'sulker') wave *= 0.55 + 0.45 * Math.cos(t * 0.9);
+  if (behaviour.id === 'weaver') wave += 3 * Math.abs(Math.sin(t * 1.7));
+  if (behaviour.id === 'diver') wave += 3.2;
+  if (behaviour.id === 'bulldog') wave = 8 + amp * 3 + 1.2 * Math.sin(t * 1.4);
+  // A named run: the fish makes a hard pull for a moment, then rests.
+  if (fight.run) wave *= 2.1;
   return Math.max(0, species.power * wave);
 }
 
@@ -121,8 +137,19 @@ export function fishPull(fight, species) {
  */
 export function stepFight(fight, dt, holding, rod, line, species) {
   fight.holding = holding;
+  const behaviour = BEHAVIOURS[species.behaviour] ?? BEHAVIOURS.runner;
   fight.phase += dt * (0.8 + species.speed * 0.5);
   fight.elapsed += dt;
+
+  // The runs: every RUN_LENGTH the fish either runs (a hard pull with a named tell) or rests.
+  fight.runTimer = (fight.runTimer ?? 0) + dt;
+  const span = fight.run ? RUN_LENGTH : RUN_REST;
+  if (fight.runTimer >= span) {
+    fight.runTimer = 0;
+    fight.run = fight.run ? null : behaviour.id;
+    if (fight.run) fight.runCount = (fight.runCount ?? 0) + 1;
+  }
+
   const pull = fishPull(fight, species);
   if (holding) fight.tension += (rod.reel * 26 + pull * 0.9 - 8) * dt;
   else fight.tension -= 36 * dt;

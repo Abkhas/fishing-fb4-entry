@@ -277,13 +277,15 @@ function drawIsland(ctx, time) {
   ctx.restore();
 }
 
-/** The sky for a day's weather. Bright in every weather, just differently bright. */
+/** The sky for a day's weather. Bright in every weather, just differently bright; dusk is the
+ * volcano's mood, a warm sky over a cold lake. */
 export function drawSky(ctx, weather, time) {
   const skies = {
     sun: [PALETTE.sky1, PALETTE.sky2],
     cloud: ['#f4efe2', '#ded9c6'],
     mist: ['#eef0e8', '#d5ddd2'],
     storm: ['#cdd6d6', '#a7b6b8'],
+    dusk: [PALETTE.dusk3, PALETTE.dusk1],
   };
   const [top, bottom] = skies[weather] ?? skies.sun;
   const gradient = ctx.createLinearGradient(0, 0, 0, SCENE.surface);
@@ -291,18 +293,27 @@ export function drawSky(ctx, weather, time) {
   gradient.addColorStop(1, bottom);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, FIELD.width, SCENE.surface);
+  if (weather === 'dusk') {
+    // The low sun's band, and a darker seam where the hills will sit.
+    const band = ctx.createLinearGradient(0, SCENE.surface - 140, 0, SCENE.surface);
+    band.addColorStop(0, 'rgba(217,108,79,0)');
+    band.addColorStop(1, 'rgba(91,58,94,0.55)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, SCENE.surface - 140, FIELD.width, 140);
+  }
 
-  if (weather === 'sun' || weather === 'cloud') {
-    const x = weather === 'sun' ? 1010 : 900;
-    const y = 92;
+  if (weather === 'sun' || weather === 'cloud' || weather === 'dusk') {
+    const x = weather === 'dusk' ? 900 : weather === 'sun' ? 1010 : 900;
+    const y = weather === 'dusk' ? 196 : 92;
     ctx.save();
-    ctx.globalAlpha = weather === 'sun' ? 1 : 0.5;
+    ctx.globalAlpha = weather === 'sun' ? 1 : weather === 'dusk' ? 0.9 : 0.5;
+    const glowColor = weather === 'dusk' ? '255,227,163' : '255,247,205';
     const glow = ctx.createRadialGradient(x, y, 20, x, y, 150);
-    glow.addColorStop(0, 'rgba(255,247,205,0.95)');
-    glow.addColorStop(1, 'rgba(255,247,205,0)');
+    glow.addColorStop(0, `rgba(${glowColor},0.95)`);
+    glow.addColorStop(1, `rgba(${glowColor},0)`);
     ctx.fillStyle = glow;
     ctx.fillRect(x - 160, y - 160, 320, 320);
-    ctx.fillStyle = PALETTE.sun;
+    ctx.fillStyle = weather === 'dusk' ? PALETTE.duskSun : PALETTE.sun;
     ctx.beginPath();
     ctx.arc(x, y, 44, 0, Math.PI * 2);
     ctx.fill();
@@ -340,17 +351,78 @@ export function drawSky(ctx, weather, time) {
   }
   ctx.restore();
 
-  for (const hill of HILLS) poly(ctx, hill.points, hill.color);
-  drawIsland(ctx, time);
+  if (weather === 'dusk') {
+    // The far bank goes dark, and the vent burns behind it.
+    const duskHills = [
+      { color: PALETTE.duskHill1, points: HILLS[0].points },
+      { color: PALETTE.duskHill2, points: HILLS[1].points },
+      { color: PALETTE.duskHill3, points: HILLS[2].points },
+    ];
+    for (const hill of duskHills) poly(ctx, hill.points, hill.color);
+    drawVolcano(ctx, time, 1120);
+  } else {
+    for (const hill of HILLS) poly(ctx, hill.points, hill.color);
+    drawIsland(ctx, time);
+  }
+}
+
+/** A cone on the far bank with a lava crater, its glow and a slow plume of smoke. */
+export function drawVolcano(ctx, time, x = 1120) {
+  const base = SCENE.surface;
+  ctx.save();
+  // The cone.
+  ctx.fillStyle = PALETTE.vent;
+  ctx.beginPath();
+  ctx.moveTo(x - 130, base);
+  ctx.lineTo(x - 22, base - 128);
+  ctx.lineTo(x + 18, base - 128);
+  ctx.lineTo(x + 140, base);
+  ctx.closePath();
+  ctx.fill();
+  // Lava seams down the flank.
+  ctx.strokeStyle = PALETTE.lava;
+  ctx.lineWidth = 2.2;
+  ctx.globalAlpha = 0.75 + 0.2 * Math.sin(time * 2.1);
+  ctx.beginPath();
+  ctx.moveTo(x - 12, base - 120);
+  ctx.lineTo(x - 36, base - 66);
+  ctx.lineTo(x - 30, base - 30);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + 8, base - 118);
+  ctx.lineTo(x + 34, base - 58);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  // The crater glow.
+  const glow = ctx.createRadialGradient(x, base - 126, 4, x, base - 126, 90);
+  glow.addColorStop(0, 'rgba(255,178,94,0.85)');
+  glow.addColorStop(1, 'rgba(255,122,60,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - 100, base - 220, 200, 190);
+  ctx.fillStyle = PALETTE.lavaGlow;
+  ctx.beginPath();
+  ctx.ellipse(x, base - 126, 20, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Smoke: a few soft puffs climbing and fading.
+  for (let index = 0; index < 7; index += 1) {
+    const phase = (time * 0.08 + index * 0.14) % 1;
+    const puffY = base - 140 - phase * 150;
+    const puffX = x + Math.sin(index * 2.1 + time * 0.3) * (10 + phase * 30);
+    ctx.fillStyle = `rgba(201,179,168,${0.35 * (1 - phase)})`;
+    ctx.beginPath();
+    ctx.ellipse(puffX, puffY, 14 + phase * 26, 9 + phase * 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** The water: surface line, drifting wave strokes, light shafts, motes and the deep gradient. */
 export function drawWater(ctx, time, options = {}) {
-  const { murk = 0 } = options;
+  const { murk = 0, dusk = false } = options;
   const gradient = ctx.createLinearGradient(0, SCENE.surface, 0, FIELD.height);
-  gradient.addColorStop(0, PALETTE.water1);
-  gradient.addColorStop(0.35, PALETTE.water2);
-  gradient.addColorStop(1, PALETTE.water3);
+  gradient.addColorStop(0, dusk ? PALETTE.duskWater1 : PALETTE.water1);
+  gradient.addColorStop(0.35, dusk ? PALETTE.duskWater2 : PALETTE.water2);
+  gradient.addColorStop(1, dusk ? PALETTE.duskWater3 : PALETTE.water3);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, SCENE.surface, FIELD.width, FIELD.height - SCENE.surface);
 
@@ -591,6 +663,32 @@ export function drawSplash(ctx, x, y, time, strength) {
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.ellipse(x, y, 10 + ring * 36, 2.5 + ring * 7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A fan of spray from a leaping fish: droplets thrown up and out, falling back. */
+export function drawSpray(ctx, x, y, time, strength = 1, dusk = false) {
+  ctx.save();
+  for (let index = 0; index < 34; index += 1) {
+    const phase = (time * 1.4 + index * 0.29) % 1;
+    const angle = -Math.PI / 2 + (index / 34 - 0.5) * 2.2;
+    const speed = (26 + (index % 5) * 12) * strength;
+    const dx = Math.cos(angle) * speed * phase;
+    const dy = Math.sin(angle) * speed * phase + 60 * phase * phase;
+    const size = (4.4 - phase * 3) * (0.6 + (index % 3) * 0.25);
+    ctx.globalAlpha = (1 - phase) * 0.9;
+    ctx.fillStyle = dusk ? '#ffe0c2' : '#eaf8f4';
+    ctx.beginPath();
+    ctx.arc(x + dx, y + dy, Math.max(0.4, size), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // The curtain of water the fish came out of.
+  ctx.strokeStyle = dusk ? 'rgba(255,224,194,0.55)' : 'rgba(234,248,244,0.55)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 6, 40 * strength, 9 * strength, 0, Math.PI, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }

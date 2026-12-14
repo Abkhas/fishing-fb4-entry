@@ -2,6 +2,7 @@
 // far (species, kilos, the best strike streak) and what the next day's plan needs (which bait
 // pulls which species). Pure data, so the sim harness can check it without a browser.
 
+import { BAITS } from './config.js';
 import { SPECIES, speciesById } from './fish.js';
 
 /** A fresh journal for a new season. */
@@ -36,13 +37,14 @@ export function journalMissing(journal) {
 }
 
 /**
- * The bite index: the best bait for one species, from each bait's target multiplier,
- * as { baitId, mult } or null when the species is not in the journal yet.
+ * The bite index: the best bait for one species, read the same way the cast reads it (a bait
+ * table names families; a species answers to its family's entry), as { baitId, mult } or null.
  */
-export function bestBaitFor(speciesId, baits) {
+export function bestBaitFor(speciesId, baits = BAITS) {
   let best = null;
+  const family = speciesId.split('-')[0];
   for (const bait of baits) {
-    const mult = bait.targets[speciesId] ?? 0;
+    const mult = bait.targets[family] ?? bait.targets[speciesId] ?? 0;
     if (mult > (best?.mult ?? 0)) best = { baitId: bait.id, mult };
   }
   return best;

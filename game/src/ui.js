@@ -3,18 +3,19 @@
 // the action. Layout lives here, rules live in main.js.
 
 import {
-  BAITS, BRACKET, FIELD, FONT, LINES, MARKET, PALETTE, RODS, SEASON, SPOTS, TIDE_BANDS,
+  BAITS, BRACKET, COUNTS, FIELD, FONT, LINES, MARKET, PALETTE, RODS, SEASON, SPOTS, TIDE_BANDS,
 } from './config.js';
-import { SPECIES, speciesById } from './fish.js';
-import { titleFor, nextTier, purseFor, nextPrize } from './bracket.js';
+import { SPECIES, behaviourById, behaviourShare, speciesById } from './fish.js';
+import { titleFor, purseFor, nextPrize } from './bracket.js';
 import { money, moneyShort, oddsBelowWholesale, oddsTable, auctionEV, auctionRange, wholesale } from './market.js';
-import { DEPTH_NAMES, depthZone, rodOf, lineOf, spotOf, STRIKE_MAX, strikeBonus } from './fishing.js';
+import { DEPTH_NAMES, depthZone, fishPull, rodOf, lineOf, spotOf, STRIKE_MAX, strikeBonus } from './fishing.js';
 import { bestBaitFor, journalMissing, journalRows } from './journal.js';
+import { drawCoach, drawMatrix } from './hud.js';
 import { WEATHER_TIDE, spotSpeciesWeight } from './tides.js';
 import {
   SCENE, bar, button, chip, drawAmbientFish, drawBed, drawBobber, drawDock, drawFish, drawLine,
   drawLilies, drawMarks, drawMotes, drawReeds, drawRipples, drawRod, drawSky, drawSplash,
-  drawVignette, drawWater, panel, rule, stamp, stars, text, wrapText,
+  drawSpray, drawVignette, drawWater, panel, rule, stamp, stars, text, wrapText,
 } from './render.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -280,14 +281,15 @@ export function drawPlanner(ctx, game, frame) {
   ctx.fill();
   ctx.restore();
 
-  // Spots.
+  // Spots: two short rows so the matrix has room under them.
   panel(ctx, 796, 222, 456, 152, { fill: '#fffdf6', border: PALETTE.rule, lw: 1.5, shadow: false });
   panelTitle(ctx, 'SPOTS', 812, 244, 'PICK WHERE TO FISH · SPECIES RUN HERE');
   SPOTS.forEach((spot, index) => {
-    const y = 264 + index * 36;
+    const y = 262 + Math.floor(index / 4) * 40;
+    const x = 812 + (index % 4) * 106;
     const locked = !game.unlockedSpots.has(spot.id);
     const selected = game.spot === spot.id;
-    const rect = { x: 812, y, w: 424, h: 32 };
+    const rect = { x, y, w: 102, h: 36 };
     const hot = isHot(frame, rect);
     panel(ctx, rect.x, rect.y, rect.w, rect.h, {
       fill: selected ? '#ffe9c9' : hot && !locked ? '#fff6df' : '#fffdf6',
@@ -295,28 +297,25 @@ export function drawPlanner(ctx, game, frame) {
       lw: selected ? 2.5 : 1,
       shadow: false,
     });
-    text(ctx, spot.name, rect.x + 8, rect.y + 20, { size: 12, weight: 800, color: locked ? PALETTE.muted : PALETTE.ink });
+    text(ctx, spot.short, rect.x + 6, rect.y + 16, { size: 11, weight: 800, color: locked ? PALETTE.muted : PALETTE.ink });
     if (locked) {
-      text(ctx, `OPENS DAY ${spot.unlockDay}`, rect.x + rect.w - 8, rect.y + 20, { size: 10, weight: 700, align: 'right', color: PALETTE.muted });
+      text(ctx, `DAY ${spot.unlockDay}`, rect.x + 6, rect.y + 29, { size: 8, weight: 700, color: PALETTE.muted });
     } else {
-      const slate = speciesListForSpot(spot.id).slice(0, 3);
-      let cursor = rect.x + rect.w - 8;
-      for (const species of slate.reverse()) {
-        const width = ctx.measureText(species.name).width;
-        text(ctx, species.name, cursor, rect.y + 20, { size: 8, weight: 700, align: 'right', color: PALETTE.muted });
-        cursor -= width + 10;
-      }
+      text(ctx, `${speciesListForSpot(spot.id).length} SPECIES`, rect.x + 6, rect.y + 29, { size: 8, weight: 700, color: PALETTE.muted });
     }
     frame.region(`spot:${spot.id}`, rect.x, rect.y, rect.w, rect.h);
     if (!locked && frame.pressed(`spot:${spot.id}`)) action = `spot:${spot.id}`;
   });
 
-  // Baits.
-  panel(ctx, 796, 384, 456, 94, { fill: '#fffdf6', border: PALETTE.rule, lw: 1.5, shadow: false });
-  panelTitle(ctx, 'BAIT', 812, 404, 'A CAST SPENDS ONE');
+  // The spots x time matrix: which water runs at which watch.
+  drawMatrix(ctx, game, frame, 812, 348, { watch: game.watch ?? 0, cellW: 106, cellH: 14, onPick: (spotId) => { action = `spot:${spotId}`; } });
+
+  // Baits: two rows of four.
+  panel(ctx, 796, 496, 456, 94, { fill: '#fffdf6', border: PALETTE.rule, lw: 1.5, shadow: false });
+  panelTitle(ctx, 'BAIT', 812, 516, 'A CAST SPENDS ONE');
   BAITS.forEach((bait, index) => {
-    const x = 812 + index * 106;
-    const rect = { x, y: 424, w: 100, h: 48 };
+    const x = 812 + (index % 4) * 106;
+    const rect = { x, y: 534 + Math.floor(index / 4) * 26, w: 100, h: 24 };
     const count = game.gear.baits[bait.id] ?? 0;
     const selected = game.bait === bait.id;
     const usable = count > 0;
@@ -327,8 +326,8 @@ export function drawPlanner(ctx, game, frame) {
       lw: selected ? 2.5 : 1,
       shadow: false,
     });
-    text(ctx, bait.name, x + 7, 441, { size: 10, weight: 800, color: usable ? PALETTE.ink : PALETTE.muted });
-    text(ctx, `× ${count}`, x + 7, 461, { size: 15, weight: 900, font: FONT.num, color: usable ? PALETTE.accent : PALETTE.muted });
+    text(ctx, bait.name, x + 7, rect.y + 11, { size: 9, weight: 800, color: usable ? PALETTE.ink : PALETTE.muted });
+    text(ctx, `× ${count}`, rect.x + rect.w - 6, rect.y + 16, { size: 12, weight: 900, align: 'right', font: FONT.num, color: usable ? PALETTE.accent : PALETTE.muted });
     frame.region(`bait:${bait.id}`, rect.x, rect.y, rect.w, rect.h);
     if (usable && frame.pressed(`bait:${bait.id}`)) action = `bait:${bait.id}`;
   });
@@ -336,31 +335,19 @@ export function drawPlanner(ctx, game, frame) {
   // Gear strip, with the journal beside it.
   const rod = rodOf(game.gear.rod);
   const line = lineOf(game.gear.line);
-  panel(ctx, 796, 488, 316, 44, { fill: PALETTE.paper2, border: PALETTE.rule, lw: 1.5, shadow: false });
-  text(ctx, `${rod.name} · ${line.name}`, 812, 506, { size: 11, weight: 800 });
-  text(ctx, `SAFE BAND ${rod.band[0]}-${rod.band[1]} · SNAPS AT ${line.snap}`, 812, 522, { size: 9, weight: 600, color: PALETTE.muted });
-  const journalRect = { x: 1124, y: 488, w: 128, h: 44 };
+  panel(ctx, 796, 596, 316, 44, { fill: PALETTE.paper2, border: PALETTE.rule, lw: 1.5, shadow: false });
+  text(ctx, `${rod.name} · ${line.name}`, 812, 614, { size: 11, weight: 800 });
+  text(ctx, `SAFE BAND ${rod.band[0]}-${rod.band[1]} · SNAPS AT ${line.snap}`, 812, 630, { size: 9, weight: 600, color: PALETTE.muted });
+  const journalRect = { x: 1124, y: 596, w: 128, h: 44 };
   if (hitButton(ctx, frame, 'journal', journalRect, 'JOURNAL', { fill: PALETTE.ink, size: 13 })) action = 'journal';
 
   // Cast off.
   const ready = game.plan.every((band) => band >= 0);
-  const rect = { x: 796, y: 542, w: 456, h: 56 };
+  const rect = { x: 796, y: 646, w: 456, h: 46 };
   if (hitButton(ctx, frame, 'castoff', rect, ready ? 'CAST OFF' : 'PLAN ALL SIX CASTS', {
     fill: ready ? PALETTE.accent : '#e4d8c0', color: ready ? PALETTE.paper : PALETTE.muted, size: 20,
   })) action = ready ? 'castoff' : null;
 
-  // Bracket mini.
-  const title = titleFor(game.hooks, game.scale);
-  const next = nextTier(title.index);
-  panel(ctx, 796, 608, 456, 56, { fill: PALETTE.ink, border: PALETTE.ink, lw: 1, shadow: false });
-  text(ctx, 'BRACKET', 812, 628, { size: 9, weight: 800, color: '#b9c8c6', tracking: 2 });
-  text(ctx, title.name, 812, 648, { size: 16, weight: 900, color: PALETTE.paper });
-  text(ctx, `${title.score} PTS${next ? ` · NEXT ${next.name} AT ${next.at}` : ' · TOP TIER'}`, 1236, 648, {
-    size: 10, weight: 700, align: 'right', color: '#b9c8c6',
-  });
-  bar(ctx, 812, 654, 424, 4, next ? (title.score - (BRACKET[title.index]?.at ?? 0)) / (next.at - (BRACKET[title.index]?.at ?? 0)) : 1, {
-    fill: PALETTE.accent2, track: '#3d4f52',
-  });
 
   return action;
 }
@@ -368,6 +355,11 @@ export function drawPlanner(ctx, game, frame) {
 function dayNote(game) {
   const notes = ['A soft morning. The lake is easy.', 'Wind off the reeds. Fish are moving.', 'The jetty opens. Bigger water.', 'The deep hole opens. Heavy fish.', 'A long tide. Take your time.', 'Mist on the water. Bites come slow.', 'The storm tide. One last day.'];
   return notes[Math.min(game.day - 1, notes.length - 1)];
+}
+
+/** A spot's name, with the volcano's dusk note on the vent scenes. */
+function shotSpot(spot, shot) {
+  return shot === 'cover' || shot === 'leap' ? 'VOLCANO VENT · DUSK' : spot.name;
 }
 
 function speciesListForSpot(spotId) {
@@ -398,8 +390,9 @@ function drawSpotSign(ctx, spot) {
 export function drawFishing(ctx, game, frame) {
   let action = null;
   const time = frame.time;
-  drawSky(ctx, game.weather, time);
-  drawWater(ctx, time);
+  const dusk = game.shot === 'cover' || game.shot === 'leap';
+  drawSky(ctx, dusk ? 'dusk' : game.weather, time);
+  drawWater(ctx, time, { dusk });
   drawBed(ctx, time);
   drawAmbientFish(ctx, time);
   drawDock(ctx, time);
@@ -493,17 +486,17 @@ export function drawFishing(ctx, game, frame) {
   // Spec strip.
   panel(ctx, 14, 652, 1252, 54, { fill: PALETTE.paper, border: PALETTE.ink, lw: 2 });
   const spec = [
-    ['SPOT', spotOf(game.spot).name],
+    ['SPOT', shotSpot(spotOf(game.spot), game.shot)],
     ['TIDE CELL', game.plan[game.castIndex] >= 0 ? `${TIDE_BANDS[game.plan[game.castIndex]]} · ${game.table[game.castIndex][game.plan[game.castIndex]].height.toFixed(1)} m · ${game.table[game.castIndex][game.plan[game.castIndex]].flow.toFixed(1)} kt` : 'OPEN'],
     ['ROD', rodOf(game.gear.rod).name],
     ['LINE', lineOf(game.gear.line).name],
     ['BAIT', `${BAITS.find((bait) => bait.id === game.bait)?.name ?? 'WORM'} × ${game.gear.baits[game.bait] ?? 0}`],
-    ['KEYS', 'SPACE / CLICK'],
+    ['ROSTER', `${COUNTS.species} SPECIES · ${COUNTS.spots} SPOTS · ${COUNTS.gear} GEAR · ${COUNTS.orders} ORDERS`],
   ];
   spec.forEach(([label, value], index) => {
     const x = 30 + index * 206;
     text(ctx, label, x, 672, { size: 8, weight: 800, color: PALETTE.muted, tracking: 2 });
-    text(ctx, value, x, 690, { size: 12, weight: 800 });
+    text(ctx, value, x, 690, { size: index === spec.length - 1 ? 9 : 12, weight: 800 });
     if (index > 0) rule(ctx, x - 12, 664, x - 12, 696, PALETTE.rule, 1);
   });
 
@@ -545,14 +538,24 @@ export function drawFishing(ctx, game, frame) {
       fishY = surfaceY - 12 - arc * (74 + Math.min(58, cast.weight * 4));
     }
     const mouth = { x: fishX + 40, y: fishY };
+    const big = game.shot === 'cover' || game.shot === 'leap';
     drawLine(ctx, tip, mouth, fight.tension, time);
+    if (leaping) drawSpray(ctx, fishX, surfaceY - 6, time, big ? 1.9 : 1.2, dusk);
     drawSplash(ctx, fishX, surfaceY, time, 0.4 + fight.tension / 140);
     drawRipples(ctx, fishX, surfaceY + 2, 16, 0.4);
-    drawFish(ctx, cast.speciesId, fishX, fishY, 70 + Math.min(80, cast.weight * 8), -1, time, { hooked: true, wiggle: 1.4 });
+    const fishLen = big ? 260 + Math.min(150, cast.weight * 9) : 70 + Math.min(80, cast.weight * 8);
+    drawFish(ctx, cast.speciesId, fishX, fishY, fishLen, -1, time, { hooked: true, wiggle: 1.4 });
     if (leaping) {
       panel(ctx, fishX - 64, fishY - 104, 128, 40, { fill: PALETTE.ink, border: PALETTE.paper, lw: 1.5 });
       text(ctx, 'ON THE SCALE', fishX, fishY - 90, { size: 8, weight: 800, align: 'center', color: PALETTE.accent2, tracking: 2 });
       text(ctx, `${cast.weight.toFixed(1)} KG`, fishX, fishY - 73, { size: 15, weight: 900, align: 'center', color: PALETTE.paper, font: FONT.num });
+    }
+    if (big) {
+      // The giant's name, and the fight coaching in the corner.
+      const speciesName = speciesById(cast.speciesId).name;
+      text(ctx, speciesName, 640, 96, { size: 30, weight: 900, align: 'center', color: PALETTE.paper, font: FONT.serif, tracking: 2 });
+      text(ctx, 'VOLCANO VENT · DUSK', 640, 120, { size: 11, weight: 800, align: 'center', color: PALETTE.accent2, tracking: 3 });
+      drawCoach(ctx, fight, cast, time);
     }
     // Tension meter.
     const rod = rodOf(cast.rodId);
@@ -919,41 +922,46 @@ export function drawShop(ctx, game, frame) {
   header(ctx, game, 'THE SHED · SPEND THE DAY');
 
   const columns = [
-    { title: 'RODS', sub: 'WIDER SAFE BAND · FASTER REEL', x: 28, w: 404, items: RODS },
-    { title: 'LINES', sub: 'HIGHER SNAP POINT', x: 456, w: 404, items: LINES },
-    { title: 'BAIT', sub: 'PULLS ITS SPECIES', x: 884, w: 368, items: BAITS },
+    {
+      title: 'RODS', key: 'rod', sub: 'WIDER SAFE BAND · FASTER REEL', x: 28, w: 404, items: RODS,
+      detail: (item) => `BAND ${item.band[0]}-${item.band[1]} · REEL ×${item.reel.toFixed(2)}`,
+    },
+    {
+      title: 'LINES', key: 'line', sub: 'HIGHER SNAP POINT', x: 456, w: 404, items: LINES,
+      detail: (item) => `SNAPS AT TENSION ${item.snap}`,
+    },
+    {
+      title: 'BAIT', key: 'bait', sub: 'PULLS ITS SPECIES', x: 884, w: 368, items: BAITS,
+      detail: (item) => `${Object.keys(item.targets).slice(0, 3).join(' · ')} · BAG ${game.gear.baits[item.id] ?? 0}`,
+    },
   ];
 
+  // One compact row per item, so the whole shed fits: the row itself is the buy button.
   for (const column of columns) {
     panel(ctx, column.x, 96, column.w, 520, { fill: '#fffdf6', border: PALETTE.ink, lw: 2.5, shadow: false });
     panelTitle(ctx, column.title, column.x + 18, 122, column.sub);
     const count = column.items.length;
-    const cardH = Math.floor((470 - (count - 1) * 8) / count);
+    const gap = 3;
+    const rowH = Math.floor((470 - (count - 1) * gap) / count);
     column.items.forEach((item, index) => {
-      const y = 140 + index * (cardH + 8);
-      const owned = column.title === 'RODS' ? game.gear.rod === item.id : column.title === 'LINES' ? game.gear.line === item.id : false;
+      const y = 140 + index * (rowH + gap);
+      const owned = column.key !== 'bait' && game.gear[column.key] === item.id;
       const affordable = game.cash >= item.price;
-      panel(ctx, column.x + 18, y, column.w - 36, cardH, {
-        fill: owned ? '#e8f3e8' : '#fffdf6', border: owned ? PALETTE.good : PALETTE.rule, lw: 1.5, shadow: false,
-      });
-      text(ctx, item.name, column.x + 30, y + 22, { size: 14, weight: 900 });
-      if (column.title === 'RODS') {
-        text(ctx, `SAFE BAND ${item.band[0]}-${item.band[1]} · REEL ×${item.reel.toFixed(2)}`, column.x + 30, y + 42, { size: 10, weight: 600, color: PALETTE.muted });
-      } else if (column.title === 'LINES') {
-        text(ctx, `SNAPS AT TENSION ${item.snap}`, column.x + 30, y + 42, { size: 10, weight: 600, color: PALETTE.muted });
-      } else {
-        const targets = Object.entries(item.targets).slice(0, 3).map(([id, mult]) => `${speciesById(id).name.split(' ').pop()} ${mult}×`).join(' · ');
-        text(ctx, targets, column.x + 30, y + 40, { size: 9, weight: 600, color: PALETTE.muted });
-        text(ctx, `IN BAG: ${game.gear.baits[item.id] ?? 0}`, column.x + 30, y + 56, { size: 10, weight: 800, color: PALETTE.accent });
-      }
+      const rect = { x: column.x + 18, y, w: column.w - 36, h: rowH };
+      const id = `shop:${column.title}:${item.id}`;
+      ctx.fillStyle = owned ? '#e8f3e8' : affordable ? '#fffdf6' : '#f6efdf';
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      ctx.strokeStyle = owned ? PALETTE.good : PALETTE.rule;
+      ctx.lineWidth = owned ? 1.8 : 1;
+      ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
+      text(ctx, item.name, rect.x + 10, y + 12, { size: rowH >= 30 ? 11 : 10, weight: 900 });
       const priceLabel = owned ? 'OWNED' : item.price === 0 ? 'FREE' : money(item.price);
-      text(ctx, priceLabel, column.x + column.w - 30, y + 22, { size: 13, weight: 900, align: 'right', font: FONT.num, color: owned ? PALETTE.good : affordable ? PALETTE.ink : PALETTE.muted });
-      if (!owned) {
-        const btn = { x: column.x + 18 + (column.w - 36) / 2 - 60, y: y + cardH - 34, w: 120, h: 26 };
-        if (hitButton(ctx, frame, `shop:${column.title}:${item.id}`, btn, item.price === 0 ? 'TAKE' : 'BUY', {
-          fill: affordable ? PALETTE.accent : '#d8ccb4', size: 12,
-        }) && affordable) action = `shop:${column.title}:${item.id}`;
-      }
+      text(ctx, priceLabel, rect.x + rect.w - 10, y + 12, {
+        size: 10, weight: 900, align: 'right', font: FONT.num, color: owned ? PALETTE.good : affordable ? PALETTE.ink : PALETTE.muted,
+      });
+      text(ctx, column.detail(item), rect.x + 10, y + rowH - 7, { size: 8, weight: 600, color: PALETTE.muted });
+      frame.region(id, rect.x, rect.y, rect.w, rect.h);
+      if (!owned && affordable && frame.pressed(id)) action = id;
     });
   }
 
@@ -976,7 +984,7 @@ export function drawProof(ctx, game, frame) {
   const title = titleFor(game.hooks, game.scale);
   const grade = title.score >= 340 ? 'S' : title.score >= 264 ? 'A' : title.score >= 200 ? 'B' : title.score >= 144 ? 'C' : title.score >= 96 ? 'D' : 'E';
   const totalKg = game.seasonLog.reduce((sum, entry) => sum + entry.weight, 0);
-  const biggest = game.seasonLog.reduce((best, entry) => (entry.weight > best.weight ? entry : best), { weight: 0, speciesId: 'minnow' });
+  const biggest = game.seasonLog.reduce((best, entry) => (entry.weight > best.weight ? entry : best), { weight: 0, speciesId: 'minnow-copper' });
   const forkTotal = game.payouts.filter((entry) => entry.choice === 'auction' || entry.choice === 'wholesale').reduce((sum, entry) => sum + entry.amount, 0);
   const gearSpend = game.payouts.filter((entry) => entry.choice === 'gear').reduce((sum, entry) => sum + entry.amount, 0);
   const auctionDays = game.payouts.filter((entry) => entry.choice === 'auction');

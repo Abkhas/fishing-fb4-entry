@@ -2,15 +2,15 @@
 // number the screens show against the exact identities it claims. Run: node sim/verify.mjs
 // It exits non-zero on any failure; target is 0 failures.
 
-import { MARKET, SEASON, TIDE_BANDS, BRACKET, RODS, LINES, BAITS, SPOTS } from '../game/src/config.js';
+import { MARKET, SEASON, TIDE_BANDS, BRACKET, RODS, LINES, BAITS, SPOTS, ORDERS, COUNTS, baitPull } from '../game/src/config.js';
 import {
   auction, auctionCdf, auctionEV, auctionPerKg, auctionRange, money, oddsBelowWholesale,
   oddsTable, wholesale, ghostBeaten, makeGhost,
 } from '../game/src/market.js';
-import { makeTable, daySky, emptyPlan, planCells, spotSlate, spotSpeciesWeight } from '../game/src/tides.js';
+import { makeTable, daySky, emptyPlan, planCells, spotSlate, spotSpeciesWeight, SPOT_TIME, WATCHES, spotRun, bestSpots } from '../game/src/tides.js';
 import { bracketScore, titleFor, nextTier, tiers, purseFor, nextPrize } from '../game/src/bracket.js';
 import { createRandom } from "../game/src/rng.js";
-import { SPECIES } from '../game/src/fish.js';
+import { SPECIES, BEHAVIOURS, behaviourById, behaviourShare, speciesById } from '../game/src/fish.js';
 import { emptyJournal, journalMissing } from '../game/src/journal.js';
 import { beginCast, stepCast, rodOf, lineOf } from '../game/src/fishing.js';
 import { SCRIPT } from '../game/src/shots.js';
@@ -90,13 +90,32 @@ check('ghost keeps the best', ghostBeaten(beaten, 240, 4).amount === 250);
 const sky = daySky(createRandom(7), 1);
 const unlocked = new Set(SPECIES.map((species) => species.id));
 
-// The roster: twelve species, each reachable by a spot and pulled by a bait.
-check('the roster has twelve species', SPECIES.length === 12, `${SPECIES.length}`);
+// The roster: seventy-two species, each reachable by a spot and pulled by a bait.
+check('the roster has seventy-two species', SPECIES.length === 72, `${SPECIES.length}`);
 check('species ids are unique', new Set(SPECIES.map((species) => species.id)).size === SPECIES.length);
 check('every species has a spot', SPECIES.every((species) => SPOTS.some((spot) => spotSpeciesWeight(spot.id, species.id) > 0)));
-check('every species is pulled by a bait', SPECIES.every((species) => BAITS.some((bait) => (bait.targets[species.id] ?? 0) > 0)));
-check('every bait target is a species', BAITS.every((bait) => Object.keys(bait.targets).every((id) => SPECIES.some((species) => species.id === id))));
-check('the journal starts empty of all twelve', journalMissing(emptyJournal()).length === 12);
+check('every species is pulled by a bait', SPECIES.every((species) => BAITS.some((bait) => baitPull(bait, species.id) > 0.45)));
+check('every bait target is a family with species', BAITS.every((bait) => Object.keys(bait.targets).every((family) => SPECIES.some((species) => species.id.startsWith(`${family}-`)))));
+check('every species weight range is ordered', SPECIES.every((species) => species.kg[0] > 0 && species.kg[1] > species.kg[0]));
+check('the journal starts empty of all seventy-two', journalMissing(emptyJournal()).length === 72);
+
+// Counts the covers claim are the data's own.
+check('the counts read 72 species, 8 spots, 40 gear, 36 orders', COUNTS.species === 72 && COUNTS.spots === 8 && COUNTS.gear === 40 && COUNTS.orders === 36, JSON.stringify(COUNTS));
+check('orders are dated, weighed and paid', ORDERS.every((order) => order.day >= 1 && order.lot > 0 && order.hammer > 0 && order.by));
+
+// Behaviours: every species fights one way, all seven are used, and the shares sum to 1.
+check('every species has a named behaviour', SPECIES.every((species) => behaviourById(species.behaviour).id === species.behaviour));
+check('every behaviour has a species', Object.values(BEHAVIOURS).every((behaviour) => SPECIES.some((species) => species.behaviour === behaviour.id)));
+check('behaviour shares sum to 1', near(behaviourShare().reduce((sum, entry) => sum + entry.share, 0), 1, 1e-12));
+check('behaviour shares are sorted', behaviourShare().every((entry, index, all) => index === 0 || entry.count <= all[index - 1].count));
+check('an unknown species id falls back to the first', speciesById('nope').id === SPECIES[0].id);
+
+// The spot x time matrix: every spot has four runs in 1..5, and each watch names its best.
+check('the matrix is 8 spots x 4 watches', SPOT_TIME.length === 8 && SPOT_TIME.every((row) => row.runs.length === WATCHES.length));
+check('matrix runs are 1..5', SPOT_TIME.every((row) => row.runs.every((run) => Number.isInteger(run) && run >= 1 && run <= 5)));
+check('every watch has a best spot', WATCHES.every((label, watch) => bestSpots(watch)[0]?.run === Math.max(...SPOTS.map((spot) => spotRun(spot.id, watch)))));
+check('best spots are sorted by run', WATCHES.every((label, watch) => bestSpots(watch).every((entry, index, all) => index === 0 || entry.run <= all[index - 1].run)));
+check('spotRun wraps its watch', spotRun('reed', 4) === spotRun('reed', 0) && spotRun('nope', 1) === 1);
 const table = makeTable(1, sky, unlocked);
 check('the table is 6 casts x 3 bands', table.length === SEASON.casts && table.every((column) => column.length === TIDE_BANDS.length));
 check('every cell has height, flow and stars', table.every((column) => column.every((cell) => Number.isFinite(cell.height) && Number.isFinite(cell.flow) && cell.stars >= 0 && cell.stars <= 5)));

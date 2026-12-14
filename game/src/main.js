@@ -91,7 +91,7 @@ function newGame() {
     market: { chosen: null, hammer: null, newBest: false },
     unlockedSpots: new Set(['reed']),
     unlockedSpecies: new Set(['minnow', 'perch', 'bream', 'carp']),
-    gear: { rod: RODS[0].id, line: LINES[0].id, baits: { worm: 8, shrimp: 0, minnow: 0, glow: 0 } },
+    gear: { rod: RODS[0].id, line: LINES[0].id, baits: { worm: 8 } },
     weather: 'sun',
     wind: 1,
     time: 0,
@@ -103,14 +103,13 @@ function newGame() {
 }
 
 const game = newGame();
-// A handle for the playtest harness and the browser console; it changes nothing in the game.
-window.__stillwater = game;
-
 function refreshUnlocks() {
   for (const spot of SPOTS) if (spot.unlockDay <= game.day) game.unlockedSpots.add(spot.id);
   const tierCap = Math.min(3, 1 + Math.floor((game.day - 1) / 2));
   for (const species of SPECIES) if (species.tier <= tierCap) game.unlockedSpecies.add(species.id);
 }
+// A handle for the playtest harness and the browser console; it changes nothing in the game.
+window.__stillwater = game;
 
 /** Builds the day's table and resets the day's cast, log and plan. */
 function setupDay() {
